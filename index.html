@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 22:30</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 22:45</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2845,33 +2845,54 @@ async function plRender(pessoaId){
   div.innerHTML = h;
 }
 function plImagem(es, semFotos){
-  const p = window._plPessoa || {}, itens = Object.values(window._plItens||{}).filter(l=>!l.pago).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
-  const tot = (l) => (Number(l.quantidade)||0)*(Number(l.valor_unit)||0), total = itens.reduce((s,l)=>s+tot(l),0);
-  const dBR = (d) => d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '';
-  const S = 2, W = 720, PAD = 44, ROW = 96, top = 250, H = top + itens.length*ROW + 170;
+  // fundo claro, letra grande, produção e salário separados, resumo no final
+  const p = window._plPessoa || {}, todos = Object.values(window._plItens||{}).filter(l=>!l.pago).sort((a,b)=>(a.data||'').localeCompare(b.data||'') || String(a.produto||'').localeCompare(String(b.produto||'')));
+  const ordSal = (l) => { const n = String(l.produto||''); return /^Salário/.test(n)?0:/faltas/i.test(n)?1:/^Vale transporte/.test(n)?2:/^Desconto VT/.test(n)?3:/^Vale alimenta/.test(n)?4:5; };
+  const prod = todos.filter(l=>l.ficha_id), sal = todos.filter(l=>!l.ficha_id).sort((a,b)=>ordSal(a)-ordSal(b));
+  const tot = (l) => (Number(l.quantidade)||0)*(Number(l.valor_unit)||0);
+  const tProd = prod.reduce((s,l)=>s+tot(l),0), tSal = sal.reduce((s,l)=>s+tot(l),0), total = tProd + tSal;
+  const nome = (l) => String(l.produto||'').replace(/ · [a-z]{3}\/\d{2}$/,'');
+  const S = 3, W = 720, PAD = 40, ROW = 74, SROW = 50, top = 200;
+  const comSal = sal.length > 0, resumoH = comSal ? 230 : 110;
+  const H = top + 44 + prod.length*ROW + (comSal ? 70 + sal.length*SROW : 0) + resumoH + 60;
   const c = document.createElement('canvas'); c.width = W*S; c.height = H*S; const x = c.getContext('2d'); x.scale(S,S);
   const ser = 'Georgia, "Times New Roman", serif', sans = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   const fit = (t, f, max) => { x.font = f; if(x.measureText(t).width <= max) return t; while(t.length && x.measureText(t+'…').width > max) t = t.slice(0,-1); return t+'…'; };
-  x.fillStyle = '#16181f'; x.fillRect(0,0,W,H);
-  x.fillStyle = '#c4a574'; x.fillRect(0,0,W,6);
-  x.fillStyle = '#c4a574'; x.font = '600 18px '+sans; x.fillText(es ? 'ZÊNITE · PRODUCCIÓN' : 'ZÊNITE · PRODUÇÃO', PAD, 64);
-  x.fillStyle = '#ffffff'; x.font = '700 40px '+ser; x.fillText(fit(p.nome||'', '700 40px '+ser, W-2*PAD), PAD, 120);
-  x.fillStyle = '#8b90a0'; x.font = '18px '+sans; x.fillText((es ? 'Informe de producción a pagar · ' : 'Relatório de produção a pagar · ')+new Date().toLocaleDateString('pt-BR'), PAD, 156);
-  x.fillStyle = '#c4a574'; x.fillRect(PAD, 186, 60, 3);
-  x.strokeStyle = '#2e3242'; x.lineWidth = 1;
-  itens.forEach((l,i) => {
-    const y = top + i*ROW;
-    const im = !semFotos && (window._plImgs||{})[l.id], temIm = im && im.complete && im.naturalWidth > 0, X = temIm ? PAD + 82 : PAD;
-    if(temIm){ const sz = 68, sw = Math.min(im.naturalWidth, im.naturalHeight); x.save(); x.beginPath(); x.roundRect(PAD, y-30, sz, sz, 10); x.clip(); x.drawImage(im, (im.naturalWidth-sw)/2, (im.naturalHeight-sw)/2, sw, sw, PAD, y-30, sz, sz); x.restore(); }
-    x.fillStyle = '#ffffff'; x.font = '600 24px '+sans; x.fillText(fit(l.produto||'', '600 24px '+sans, W-PAD-X-190), X, y);
-    x.fillStyle = '#8b90a0'; x.font = '19px '+sans; x.fillText(dBR(l.data)+'  ·  '+l.quantidade+' × '+money(l.valor_unit), X, y+32);
-    x.fillStyle = '#ffffff'; x.font = '700 26px '+sans; x.textAlign = 'right'; x.fillText(money(tot(l)), W-PAD, y+6); x.textAlign = 'left';
-    x.beginPath(); x.moveTo(PAD, y+60); x.lineTo(W-PAD, y+60); x.stroke();
+  const dir = (t, X, Y, f, cor) => { x.font = f; x.fillStyle = cor; x.textAlign = 'right'; x.fillText(t, X, Y); x.textAlign = 'left'; };
+  x.fillStyle = '#ffffff'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#16181f'; x.fillRect(0,0,W,150);
+  x.fillStyle = '#c4a574'; x.font = '700 17px '+sans; x.fillText(es ? 'ZÊNITE · PRODUCCIÓN' : 'ZÊNITE · PAGAMENTO', PAD, 48);
+  x.fillStyle = '#ffffff'; x.font = '700 38px '+ser; x.fillText(fit(p.nome||'', '700 38px '+ser, W-2*PAD), PAD, 98);
+  x.fillStyle = '#b8bcc8'; x.font = '17px '+sans; x.fillText((es ? 'Informe a pagar · ' : 'Relatório a pagar · ')+new Date().toLocaleDateString('pt-BR'), PAD, 130);
+  let y = top;
+  x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText(es ? 'PRODUCCIÓN' : 'PRODUÇÃO', PAD, y); y += 30;
+  x.strokeStyle = '#e6e6e6'; x.lineWidth = 1;
+  prod.forEach(l => {
+    const im = !semFotos && (window._plImgs||{})[l.id], temIm = im && im.complete && im.naturalWidth > 0, X = temIm ? PAD + 66 : PAD;
+    if(temIm){ const sz = 54, sw = Math.min(im.naturalWidth, im.naturalHeight); x.save(); x.beginPath(); x.roundRect(PAD, y, sz, sz, 8); x.clip(); x.drawImage(im, (im.naturalWidth-sw)/2, (im.naturalHeight-sw)/2, sw, sw, PAD, y, sz, sz); x.restore(); }
+    x.fillStyle = '#111111'; x.font = '600 21px '+sans; x.fillText(fit(nome(l), '600 21px '+sans, W-PAD-X-150), X, y+24);
+    x.fillStyle = '#666a75'; x.font = '18px '+sans; x.fillText(l.quantidade+' × '+money(l.valor_unit), X, y+50);
+    dir(money(tot(l)), W-PAD, y+36, '700 22px '+sans, '#111111');
+    x.beginPath(); x.moveTo(PAD, y+ROW-10); x.lineTo(W-PAD, y+ROW-10); x.stroke();
+    y += ROW;
   });
-  const yt = top + itens.length*ROW + 10;
-  x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(PAD, yt, W-2*PAD, 84, 16); x.fill();
-  x.fillStyle = '#16181f'; x.font = '700 24px '+sans; x.fillText('TOTAL A PAGAR', PAD+28, yt+52);
-  x.fillStyle = '#b03a2e'; x.font = '700 34px '+sans; x.textAlign = 'right'; x.fillText(money(total), W-PAD-28, yt+55); x.textAlign = 'left';
+  if(comSal){
+    y += 30; x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText('SALÁRIO E VALES', PAD, y); y += 16;
+    sal.forEach(l => { const v = tot(l);
+      x.fillStyle = '#111111'; x.font = '20px '+sans; x.fillText(fit(nome(l), '20px '+sans, W-2*PAD-170), PAD, y+30);
+      dir((v<0?'− ':'')+money(Math.abs(v)), W-PAD, y+30, '700 21px '+sans, v<0 ? '#b03a2e' : '#111111');
+      x.beginPath(); x.moveTo(PAD, y+SROW-6); x.lineTo(W-PAD, y+SROW-6); x.stroke(); y += SROW; });
+  }
+  y += 24;
+  x.fillStyle = '#16181f'; x.beginPath(); x.roundRect(PAD, y, W-2*PAD, resumoH, 16); x.fill();
+  let yy = y + 50;
+  if(comSal){
+    x.fillStyle = '#d8dbe3'; x.font = '21px '+sans; x.fillText('💼 Salário e vales', PAD+26, yy); dir(money(tSal), W-PAD-26, yy, '600 22px '+sans, '#ffffff'); yy += 46;
+    x.fillStyle = '#d8dbe3'; x.font = '21px '+sans; x.fillText('🧵 Produção', PAD+26, yy); dir(money(tProd), W-PAD-26, yy, '600 22px '+sans, '#ffffff'); yy += 26;
+    x.fillStyle = '#c4a574'; x.fillRect(PAD+26, yy, W-2*PAD-52, 2); yy += 56;
+  } else yy += 10;
+  x.fillStyle = '#ffffff'; x.font = '700 24px '+sans; x.fillText(es ? 'TOTAL A PAGAR' : 'TOTAL A PAGAR', PAD+26, yy);
+  dir(money(total), W-PAD-26, yy+2, '700 34px '+sans, '#e8c27a');
   return c;
 }
 async function plImprimirA4(pessoaId, ids){
