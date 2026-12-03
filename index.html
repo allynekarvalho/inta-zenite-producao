@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 23:00</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 23:10</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2862,7 +2862,10 @@ async function plRender(pessoaId){
   let h = `<div class="card">${mostraLinhas ? linhaSal + apL('🧵 Produção', money(apProd)) : ''}
     ${apL('<strong>Total a pagar</strong>', `<strong id="ap-total" style="font-size:18px;${(totAberto+prevSal)>0?'color:#c0392b':''}">${money(totAberto+prevSal)}</strong>`, mostraLinhas ? 'border-top:1px solid var(--line, #2e3242);margin-top:4px;padding-top:8px;' : '')}</div>`;
   if(abertos.length) h += `<div style="display:flex;gap:8px;margin:8px 0;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}')">📲 Enviar relatório (imagem)</button><button class="btn ghost" onclick="plImprimirA4('${pessoaId}')">🖨️ A4</button>${/leidis/i.test((window._plPessoa||{}).nome||'') ? `<button class="btn ghost" onclick="plWhats('${pessoaId}', true)">🇪🇸 Español</button>` : ''}</div>`;
-  h += abertos.length ? plPorMes(abertos.filter(l=>l.ficha_id), l=>linha(l,true)) + (abertos.length>0 ? `<button class="btn block" style="margin-top:8px;" onclick="plPagar(${escAttr(JSON.stringify(abertos.map(l=>l.id)))},'${pessoaId}')">✓ Marcar tudo como pago (${money(totAberto)})</button>` : '') : '<p class="muted">Nada a pagar. 🎉</p>';
+  h += abertos.length ? plPorMes(abertos.filter(l=>l.ficha_id), l=>linha(l,true)) + (() => { const pr = abertos.filter(l=>l.ficha_id), sa = abertos.filter(l=>!l.ficha_id);
+      const bt = (ls, txt) => `<button class="btn block" style="margin-top:8px;" onclick="plPagar(${escAttr(JSON.stringify(ls.map(l=>l.id)))},'${pessoaId}')">${txt} (${money(ls.reduce((s,l)=>s+tot(l),0))})</button>`;
+      // salário e produção são pagos em dias diferentes: um botão para cada
+      return (sa.length && pr.length) ? bt(sa, '✓ Pagar salário e vales') + bt(pr, '✓ Pagar produção') : (abertos.length ? bt(abertos, '✓ Marcar tudo como pago') : ''); })() : '<p class="muted">Nada a pagar. 🎉</p>';
   if(pagos.length){
     // um bloco por pagamento (data em que marcou pago), resumido
     const porPag = {}; pagos.forEach(l=>{ const d=(l.pago_em||l.data||'').slice(0,10); (porPag[d]=porPag[d]||[]).push(l); });
