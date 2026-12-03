@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 26/11 06:50</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 22:30</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2748,6 +2748,8 @@ function plSalCalc(){
 function plSalPrev(){
   const el = document.getElementById('pl-salprev'); if(!el) return;
   const c = plSalCalc();
+  const sp = document.getElementById('ap-salprev'), tt = document.getElementById('ap-total');
+  if(sp){ sp.textContent = money(c.total); if(tt) tt.textContent = money((window._plAbertoTot||0) + c.total); }
   const fx = []; if(c.faltas) fx.push(c.faltas+' sem motivo'); if(c.atest) fx.push(c.atest+' com atestado');
   const mes = (document.getElementById('pl-mes')||{}).value || todayISO().slice(0,7), prox = mesSeguinte(mes);
   el.innerHTML = `<b>Salário de ${nomeMes(mes)}</b>${fx.length?` (faltas: ${fx.join(', ')})`:''}<br>Salário ${money(c.sal)}${c.descFalta?` − faltas ${money(c.descFalta)}`:''}<br><b>VT e VA de ${nomeMes(prox)}</b>: ${c.dias} dias${(c.faltas+c.atest)?' (já descontadas as faltas)':''}<br>+ VT ${money(c.vt)}${c.desc?` − desconto 6% ${money(c.desc)}`:''}<br>+ VA ${money(c.va)}<br><b>= ${money(c.total)}</b>`;
@@ -2816,8 +2818,15 @@ async function plRender(pessoaId){
   const totAberto = abertos.reduce((s,l)=>s+tot(l),0);
   const apProd = abertos.filter(l=>l.ficha_id).reduce((s,l)=>s+tot(l),0), apSal = abertos.filter(l=>!l.ficha_id).reduce((s,l)=>s+tot(l),0);
   const apL = (a,b,st) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;${st||''}"><span>${a}</span><span>${b}</span></div>`;
-  let h = `<div class="card">${apSal ? apL('🧵 Produção (peças)', money(apProd)) + `<details><summary style="list-style:none;cursor:pointer;">${apL('💼 Salário e vales <span class="muted" style="font-size:11px;">ver ›</span>', money(apSal))}</summary><div style="font-size:13px;">${abertos.filter(l=>!l.ficha_id).map(l=>linha(l,true)).join('')}</div></details>` : ''}
-    ${apL('<strong>A pagar</strong>', `<strong style="font-size:18px;${totAberto>0?'color:#c0392b':''}">${money(totAberto)}</strong>`, apSal ? 'border-top:1px solid var(--line, #2e3242);margin-top:4px;padding-top:8px;' : '')}</div>`;
+  // quem tem salário: mostra a linha do salário mesmo antes de lançar (prévia), a produção e o total
+  const temSal = Number((window._plPessoaFull||{}).salario) > 0 && (window._plPessoaFull||{}).id === pessoaId;
+  const prevSal = (!apSal && temSal) ? plSalCalc().total : 0;
+  window._plAbertoTot = totAberto;
+  const linhaSal = apSal ? `<details><summary style="list-style:none;cursor:pointer;">${apL('💼 Salário e vales <span class="muted" style="font-size:11px;">ver ›</span>', money(apSal))}</summary><div style="font-size:13px;">${abertos.filter(l=>!l.ficha_id).map(l=>linha(l,true)).join('')}</div></details>`
+    : temSal ? apL('💼 Salário e vales <span class="muted" style="font-size:11px;">(falta lançar)</span>', `<span id="ap-salprev" class="muted">${money(prevSal)}</span>`) : '';
+  const mostraLinhas = apSal || temSal;
+  let h = `<div class="card">${mostraLinhas ? linhaSal + apL('🧵 Produção', money(apProd)) : ''}
+    ${apL('<strong>Total a pagar</strong>', `<strong id="ap-total" style="font-size:18px;${(totAberto+prevSal)>0?'color:#c0392b':''}">${money(totAberto+prevSal)}</strong>`, mostraLinhas ? 'border-top:1px solid var(--line, #2e3242);margin-top:4px;padding-top:8px;' : '')}</div>`;
   if(abertos.length) h += `<div style="display:flex;gap:8px;margin:8px 0;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}')">📲 Enviar relatório (imagem)</button><button class="btn ghost" onclick="plImprimirA4('${pessoaId}')">🖨️ A4</button>${/leidis/i.test((window._plPessoa||{}).nome||'') ? `<button class="btn ghost" onclick="plWhats('${pessoaId}', true)">🇪🇸 Español</button>` : ''}</div>`;
   h += abertos.length ? plPorMes(abertos.filter(l=>l.ficha_id), l=>linha(l,true)) + (abertos.length>0 ? `<button class="btn block" style="margin-top:8px;" onclick="plPagar(${escAttr(JSON.stringify(abertos.map(l=>l.id)))},'${pessoaId}')">✓ Marcar tudo como pago (${money(totAberto)})</button>` : '') : '<p class="muted">Nada a pagar. 🎉</p>';
   if(pagos.length){
