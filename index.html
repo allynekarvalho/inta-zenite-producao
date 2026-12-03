@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 08/12 12:45</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 08/12 14:10</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2678,11 +2678,10 @@ async function abrirPessoa(id){
         <div style="flex:1;min-width:0;"><label>Mês do salário</label><input id="pl-mes" type="month" value="${mesAnterior(todayISO().slice(0,7))}" oninput="plDiasMes();plSalPrev();plSalMesTrocou('${id}')"></div>
         <div style="flex:1;min-width:0;"><label id="pl-dias-lbl">Dias úteis ${nomeMes(todayISO().slice(0,7))}</label><input id="pl-dias" type="number" min="0" value="${diasUteisMes(todayISO().slice(0,7))}" oninput="plSalPrev();plSalAgendar('${id}')"></div>
       </div>
-      <div class="row" style="gap:8px;">
-        <div style="flex:1"><label>Faltas sem motivo</label><input id="pl-faltas" type="number" min="0" value="0" oninput="plSalPrev();plSalAgendar('${id}')"></div>
-        <div style="flex:1"><label>Faltas com atestado</label><input id="pl-atest" type="number" min="0" value="0" oninput="plSalPrev();plSalAgendar('${id}')"></div>
-      </div>
-      <div class="muted" style="font-size:11px;">Sem motivo: desconta o dia do salário (salário ÷ 30), o VT e o VA. Com atestado: desconta só o VT e o VA.</div>
+      <input id="pl-faltas" type="hidden" value="0"><input id="pl-atest" type="hidden" value="0">
+      <label style="margin-top:8px;">Faltas — toque no dia</label>
+      <div id="pl-cal"></div>
+      <div class="muted" style="font-size:11px;margin-top:4px;">1 toque = <b style="color:#e05a4f">F</b> falta (desconta o dia do salário, VT e VA) · 2 toques = <b style="color:#5b8def">A</b> atestado (desconta só VT e VA) · 3 toques = tira.</div>
       <div id="pl-salprev" class="muted" style="font-size:13px;margin-top:6px;"></div>
       <div id="pl-salstatus" class="muted" style="font-size:12px;margin-top:6px;color:#2E8B57;"></div>
     </div>` : ''}
@@ -2734,19 +2733,56 @@ function rotMes(mes){ const [y,m] = mes.split('-'); return ['jan','fev','mar','a
 // salário e vales entram sozinhos: ao abrir, ao trocar o mês ou ao mudar faltas/dias, o app refaz as linhas do mês
 function plSalLinhas(mes){ const rot = rotMes(mes); return Object.values(window._plItens||{}).filter(l => !l.ficha_id && String(l.produto||'').endsWith(' · '+rot)); }
 function plSalStatus(t){ const el = document.getElementById('pl-salstatus'); if(el) el.textContent = t; }
-function plSalMesTrocou(pessoaId){
+// faltas marcadas por dia (tabela faltas); o número de faltas sai daqui
+async function plFaltasCarregar(pessoaId, mes){
+  const [y, m] = mes.split('-'), ult = new Date(Number(y), Number(m), 0).getDate();
+  const { data } = await sb.from('faltas').select('data,tipo').eq('pessoa_id', pessoaId).gte('data', mes+'-01').lte('data', mes+'-'+String(ult).padStart(2,'0'));
+  window._plFaltas = {}; (data||[]).forEach(f => { window._plFaltas[f.data] = f.tipo; });
+  plFaltasContar(); plCalRender(pessoaId);
+}
+function plFaltasContar(){
+  const v = Object.values(window._plFaltas||{});
+  document.getElementById('pl-faltas').value = v.filter(t=>t==='sem_motivo').length;
+  document.getElementById('pl-atest').value = v.filter(t=>t==='atestado').length;
+}
+function plCalRender(pessoaId){
+  const el = document.getElementById('pl-cal'), mes = (document.getElementById('pl-mes')||{}).value; if(!el || !mes) return;
+  const [y, m] = mes.split('-').map(Number), ult = new Date(y, m, 0).getDate(), ini = new Date(y, m-1, 1).getDay(), F = window._plFaltas || {};
+  let h = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;margin-top:4px;">' + ['D','S','T','Q','Q','S','S'].map(d=>`<div class="muted">${d}</div>`).join('');
+  for(let i=0;i<ini;i++) h += '<div></div>';
+  for(let d=1; d<=ult; d++){
+    const iso = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`, t = F[iso], fds = [0,6].includes(new Date(y, m-1, d).getDay());
+    const bg = t==='sem_motivo' ? '#e05a4f' : t==='atestado' ? '#5b8def' : 'transparent', cor = t ? '#fff' : (fds ? '#555a68' : 'inherit');
+    h += `<button type="button" onclick="plFaltaToque('${pessoaId}','${iso}')" style="padding:7px 0;border-radius:8px;border:1px solid ${t?bg:'var(--border, #2e3242)'};background:${bg};color:${cor};font-size:13px;font-weight:${t?700:400};line-height:1.1;">${d}${t?`<div style="font-size:9px;">${t==='sem_motivo'?'F':'A'}</div>`:''}</button>`;
+  }
+  h += '</div>';
+  const lista = Object.keys(F).sort().map(d => d.slice(8,10)+'/'+d.slice(5,7)+(F[d]==='atestado'?' (atestado)':''));
+  h += `<div style="font-size:12px;margin-top:6px;">${lista.length ? '<b>Faltas:</b> '+lista.join(' · ') : '<span class="muted">Nenhuma falta neste mês.</span>'}</div>`;
+  el.innerHTML = h;
+}
+async function plFaltaToque(pessoaId, iso){
+  const F = window._plFaltas = window._plFaltas || {}, atual = F[iso], prox = !atual ? 'sem_motivo' : atual==='sem_motivo' ? 'atestado' : null;
+  if(prox) F[iso] = prox; else delete F[iso];
+  plFaltasContar(); plCalRender(pessoaId); plSalPrev();
+  const r = prox ? await sb.from('faltas').upsert({ pessoa_id: pessoaId, data: iso, tipo: prox }, { onConflict: 'pessoa_id,data' }) : await sb.from('faltas').delete().eq('pessoa_id', pessoaId).eq('data', iso);
+  if(r && r.error){ alert('Não foi possível salvar a falta: '+r.error.message); return; }
+  plSalAgendar(pessoaId);
+}
+async function plSalMesTrocou(pessoaId){
   const mes = (document.getElementById('pl-mes')||{}).value; if(!mes) return;
+  await plFaltasCarregar(pessoaId, mes);
   const ls = plSalLinhas(mes);
-  if(ls.length){ // já existe: preenche faltas/dias com o que foi salvo
+  if(ls.length){
     let fs = 0, nf = 0, d = null;
-    ls.forEach(l => { const n = String(l.produto||''); let m;
-      if((m = n.match(/Desconto faltas sem motivo \((\d+)/))) fs = Number(m[1]);
-      if((m = n.match(/^Vale (?:transporte|alimenta)[^(]*\((\d+) dias(?: · (\d+) falta)?/))){ d = Number(m[1]); nf = Number(m[2]||0); } });
-    document.getElementById('pl-faltas').value = fs; document.getElementById('pl-atest').value = Math.max(0, nf - fs);
+    ls.forEach(l => { const n = String(l.produto||''); let mm;
+      if((mm = n.match(/^Desconto faltas? (?:sem motivo )?\(([^)]*)\)/))){ const t = mm[1]; fs = /\d+ dias?$/.test(t) ? parseInt(t) : t.split(',').length; }
+      if((mm = n.match(/^Vale (?:transporte|alimenta)[^(]*\((\d+) dias(?: · (\d+) falta)?/))){ d = Number(mm[1]); nf = Number(mm[2]||0); } });
     if(d != null) document.getElementById('pl-dias').value = d + nf;
     plSalPrev();
-    plSalStatus(ls.some(l=>l.pago) ? '✅ Salário deste mês já foi pago' : '✓ Salário e vales já estão no total');
-  } else plSalSync(pessoaId);
+    if(ls.some(l=>l.pago)){ plSalStatus('✅ Salário deste mês já foi pago'); return; }
+    const fsNow = Number(document.getElementById('pl-faltas').value), atNow = Number(document.getElementById('pl-atest').value);
+    if(fsNow === fs && fsNow + atNow === nf) plSalStatus('✓ Salário e vales já estão no total'); else plSalSync(pessoaId);
+  } else { plSalPrev(); plSalSync(pessoaId); }
 }
 let _plSalT = null;
 function plSalAgendar(pessoaId){ clearTimeout(_plSalT); plSalStatus('…'); _plSalT = setTimeout(() => plSalSync(pessoaId), 800); }
@@ -2756,7 +2792,8 @@ async function plSalSync(pessoaId){
   if(ls.some(l => l.pago)){ plSalStatus('✅ Salário deste mês já foi pago — não mudei'); return; }
   const c = plSalCalc(); const [y, m] = mes.split('-'), rot = rotMes(mes), rotP = rotMes(mesSeguinte(mes));
   const nf = c.faltas + c.atest, sf = nf ? ' · '+nf+' falta'+(nf>1?'s':'') : '';
-  const itens = [['Salário', c.sal], ['Desconto faltas sem motivo ('+c.faltas+(c.faltas>1?' dias':' dia')+')', -c.descFalta], ['Vale transporte '+rotP+' ('+c.dias+' dias'+sf+')', c.vt], ['Desconto VT 6%', -c.desc], ['Vale alimentação '+rotP+' ('+c.dias+' dias'+sf+')', c.va]].filter(i => Math.abs(Number(i[1])) > 0.009);
+  const FF = window._plFaltas || {}, dd = t => Object.keys(FF).filter(d => FF[d]===t).sort().map(d => d.slice(8,10)+'/'+d.slice(5,7)).join(', ');
+  const itens = [['Salário', c.sal], ['Desconto falta'+(c.faltas>1?'s':'')+' ('+(dd('sem_motivo') || c.faltas+(c.faltas>1?' dias':' dia'))+')', -c.descFalta], ['Vale transporte '+rotP+' ('+c.dias+' dias'+sf+')', c.vt], ['Desconto VT 6%', -c.desc], ['Vale alimentação '+rotP+' ('+c.dias+' dias'+sf+')', c.va]].filter(i => Math.abs(Number(i[1])) > 0.009);
   if(ls.length){ const { error } = await sb.from('producao_lancamentos').delete().in('id', ls.map(l=>l.id)); if(error){ plSalStatus('Erro: '+error.message); return; } }
   if(itens.length){ const ult = new Date(Number(y), Number(m), 0).getDate();
     const { error } = await sb.from('producao_lancamentos').insert(itens.map(i => ({ pessoa_tipo: 'costureiras', pessoa_id: pessoaId, ficha_id: null, produto: i[0]+' · '+rot, quantidade: 1, valor_unit: +Number(i[1]).toFixed(2), data: `${y}-${m}-${String(ult).padStart(2,'0')}` })));
@@ -2784,7 +2821,7 @@ function plSalPrev(){
   const c = plSalCalc();
   const sp = document.getElementById('ap-salprev'), tt = document.getElementById('ap-total');
   if(sp){ sp.textContent = money(c.total); if(tt) tt.textContent = money((window._plAbertoTot||0) + c.total); }
-  const fx = []; if(c.faltas) fx.push(c.faltas+' sem motivo'); if(c.atest) fx.push(c.atest+' com atestado');
+  const fx = []; if(c.faltas) fx.push(c.faltas+(c.faltas>1?' faltas':' falta')); if(c.atest) fx.push(c.atest+' com atestado');
   const mes = (document.getElementById('pl-mes')||{}).value || todayISO().slice(0,7), prox = mesSeguinte(mes);
   el.innerHTML = `<b>Salário de ${nomeMes(mes)}</b>${fx.length?` (faltas: ${fx.join(', ')})`:''}<br>Salário ${money(c.sal)}${c.descFalta?` − faltas ${money(c.descFalta)}`:''}<br><b>VT e VA de ${nomeMes(prox)}</b>: ${c.dias} dias${(c.faltas+c.atest)?' (já descontadas as faltas)':''}<br>+ VT ${money(c.vt)}${c.desc?` − desconto 6% ${money(c.desc)}`:''}<br>+ VA ${money(c.va)}<br><b>= ${money(c.total)}</b>`;
 }
@@ -2792,7 +2829,8 @@ async function plLancarSalario(pessoaId){
   const mes = document.getElementById('pl-mes').value || todayISO().slice(0,7), c = plSalCalc();
   const [y, m] = mes.split('-'), rot = rotMes(mes), rotP = rotMes(mesSeguinte(mes));
   const nf = c.faltas + c.atest, sf = nf ? ' · '+nf+' falta'+(nf>1?'s':'') : '';
-  const itens = [['Salário', c.sal], ['Desconto faltas sem motivo ('+c.faltas+(c.faltas>1?' dias':' dia')+')', -c.descFalta], ['Vale transporte '+rotP+' ('+c.dias+' dias'+sf+')', c.vt], ['Desconto VT 6%', -c.desc], ['Vale alimentação '+rotP+' ('+c.dias+' dias'+sf+')', c.va]].filter(i => Math.abs(Number(i[1])) > 0.009);
+  const FF = window._plFaltas || {}, dd = t => Object.keys(FF).filter(d => FF[d]===t).sort().map(d => d.slice(8,10)+'/'+d.slice(5,7)).join(', ');
+  const itens = [['Salário', c.sal], ['Desconto falta'+(c.faltas>1?'s':'')+' ('+(dd('sem_motivo') || c.faltas+(c.faltas>1?' dias':' dia'))+')', -c.descFalta], ['Vale transporte '+rotP+' ('+c.dias+' dias'+sf+')', c.vt], ['Desconto VT 6%', -c.desc], ['Vale alimentação '+rotP+' ('+c.dias+' dias'+sf+')', c.va]].filter(i => Math.abs(Number(i[1])) > 0.009);
   if(!itens.length){ alert('Cadastre o salário e os vales em "Forma de pagamento" e toque em Salvar dados.'); return; }
   const ja = Object.values(window._plItens||{}).some(l => l.produto === 'Salário · '+rot);
   if(ja && !confirm('O salário de '+rot+' já foi lançado. Lançar de novo?')) return;
@@ -2891,6 +2929,7 @@ function plImagem(es, semFotos){
   const nome = (l) => String(l.produto||'').replace(/ · [a-z]{3}\/\d{2}$/,'');
   const S = 3, W = 720, PAD = 40, ROW = 74, SROW = 50, top = 200;
   const comSal = sal.length > 0, resumoH = comSal ? 230 : 110;
+  const FF = window._plFaltas || {}, fl = Object.keys(FF).length ? 'Faltas: '+Object.keys(FF).sort().map(d => d.slice(8,10)+'/'+d.slice(5,7)+(FF[d]==='atestado'?' (atest.)':'')).join(', ') : '';
   const H = top + 44 + prod.length*ROW + (comSal ? 70 + sal.length*SROW : 0) + resumoH + 60;
   const c = document.createElement('canvas'); c.width = W*S; c.height = H*S; const x = c.getContext('2d'); x.scale(S,S);
   const ser = 'Georgia, "Times New Roman", serif', sans = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -2914,7 +2953,9 @@ function plImagem(es, semFotos){
     y += ROW;
   });
   if(comSal){
-    y += 30; x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText('SALÁRIO E VALES', PAD, y); y += 16;
+    y += 30; x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText('SALÁRIO E VALES', PAD, y);
+    if(fl){ x.fillStyle = '#b03a2e'; x.font = '15px '+sans; x.fillText(fit(fl, '15px '+sans, W-2*PAD-190), PAD+190, y); }
+    y += 16;
     sal.forEach(l => { const v = tot(l);
       x.fillStyle = '#111111'; x.font = '20px '+sans; x.fillText(fit(nome(l), '20px '+sans, W-2*PAD-170), PAD, y+30);
       dir((v<0?'− ':'')+money(Math.abs(v)), W-PAD, y+30, '700 21px '+sans, v<0 ? '#b03a2e' : '#111111');
