@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 02/12 23:10</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 07/12 08:20</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -736,7 +736,7 @@ async function renderKits(){
     <div style="height:10px;"></div>
     ${(kits||[]).map(k => { const sub = (k.kit_itens||[]).reduce((s,i)=>s+(Number(i.quantidade)||0)*(Number(i.fichas_tecnicas&&i.fichas_tecnicas.preco_venda)||0),0), tot = k.preco_fixo!=null ? Number(k.preco_fixo) : sub*(1-(Number(k.desconto_pct)||0)/100);
       return `<div class="card" onclick="editarKit('${k.id}')" style="cursor:pointer;"><div style="display:flex;justify-content:space-between;gap:8px;"><strong>📦 ${escAttr(k.nome)}</strong><strong style="white-space:nowrap;">${money(tot)}</strong></div>
-        ${(()=>{ const fs = (k.kit_itens||[]).map(i => ((i.fichas_tecnicas&&i.fichas_tecnicas.ficha_fotos)||[]).slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0]?.url).filter(Boolean); return fs.length ? `<div style="display:flex;gap:6px;overflow-x:auto;margin:8px 0 6px;">${fs.map(u=>`<img src="${escAttr(u)}" loading="lazy" style="flex:none;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">`).join('')}</div>` : ''; })()}
+        ${(()=>{ const fs = [k.foto_url].concat((k.kit_itens||[]).map(i => ((i.fichas_tecnicas&&i.fichas_tecnicas.ficha_fotos)||[]).slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0]?.url)).filter(Boolean); return fs.length ? `<div style="display:flex;gap:6px;overflow-x:auto;margin:8px 0 6px;">${fs.map((u,i)=>`<img src="${escAttr(u)}" loading="lazy" onclick="event.stopPropagation();window.open(this.src)" style="flex:none;width:${i===0&&k.foto_url?96:64}px;height:${i===0&&k.foto_url?128:64}px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">`).join('')}</div>` : ''; })()}
         <div class="muted" style="font-size:12px;">${(k.kit_itens||[]).map(i=>`${i.quantidade} ${escAttr(i.fichas_tecnicas&&i.fichas_tecnicas.nome||'')}`).join(' · ')}${Number(k.desconto_pct)?` · desconto ${k.desconto_pct}%`:''}</div></div>`; }).join('') || '<div class="card center muted">Nenhum conjunto ainda.</div>'}`;
 }
 async function editarKit(kitId){
@@ -2264,7 +2264,7 @@ async function desautorizar(id){
 function pedidoResumoHtml(pedido, pecas, pgs, aut, ent, pz){
   const linhas = [], grupos = {};
   const fotoP = p => { const fs = (p.fichas_tecnicas?.ficha_fotos||[]).slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0)); return fs[0]?.url || ''; };
-  pecas.forEach(p => { if(p.kit_grupo){ const g = grupos[p.kit_grupo] = grupos[p.kit_grupo] || { q: p.kit_qtd||1, nome: (window._kitNome||{})[p.kit_id] || 'Conjunto', v: 0, sem: false, foto: '' }; g.v += vendaLinha(p); if(p.valor_venda==null) g.sem = true; if(!g.foto) g.foto = fotoP(p); }
+  pecas.forEach(p => { if(p.kit_grupo){ const g = grupos[p.kit_grupo] = grupos[p.kit_grupo] || { q: p.kit_qtd||1, nome: (window._kitNome||{})[p.kit_id] || 'Conjunto', v: 0, sem: false, foto: (window._kitFoto||{})[p.kit_id] || '' }; g.v += vendaLinha(p); if(p.valor_venda==null) g.sem = true; if(!g.foto) g.foto = fotoP(p); }
     else linhas.push({ q: Number(p.quantidade)||0, nome: p.fichas_tecnicas?.nome || 'Peça', v: vendaLinha(p), sem: p.valor_venda==null, foto: fotoP(p) }); });
   const itens = [...Object.values(grupos), ...linhas], frete = Number(pedido.frete)||0;
   const total = itens.reduce((a,x)=>a+x.v,0) + frete, pago = pgs.reduce((a,x)=>a+Number(x.valor||0),0), falta = Math.max(0, total - pago);
@@ -2288,7 +2288,7 @@ async function abrirPedido(id){
   const { data: pedido } = await sb.from('pedidos').select('*, clientes(*)').eq('id', id).single();
   const { data: pecas } = await sb.from('pecas').select('*, fichas_tecnicas!pecas_ficha_id_fkey(nome, ficha_fotos(url,ordem))').eq('pedido_id', id).order('criado_em');
   { const kids = [...new Set((pecas||[]).map(p=>p.kit_id).filter(Boolean))]; window._kitNome = {};
-    if(kids.length){ const { data: ks } = await sb.from('kits').select('id,nome').in('id', kids); (ks||[]).forEach(x => window._kitNome[x.id] = x.nome); } }
+    window._kitFoto = {}; if(kids.length){ const { data: ks } = await sb.from('kits').select('id,nome,foto_url').in('id', kids); (ks||[]).forEach(x => { window._kitNome[x.id] = x.nome; if(x.foto_url) window._kitFoto[x.id] = x.foto_url; }); } }
   { const sids = [...new Set((pecas||[]).map(p=>p.servico_id).filter(Boolean))]; window._nivelNome = {};
     if(sids.length){ const { data: sv } = await sb.from('fichas_tecnicas').select('id,nome').in('id', sids); (sv||[]).forEach(x => window._nivelNome[x.id] = x.nome); } }
   const { data: pgs } = await sb.from('pedido_pagamentos').select('valor').eq('pedido_id', id);
