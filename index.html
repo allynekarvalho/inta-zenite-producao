@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 07/12 08:20</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 08/12 12:45</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2954,7 +2954,7 @@ async function plImprimirA4(pessoaId, ids){
   const salHtml = sal.length ? `<h2>Salário e vales</h2><table>${sal.map(l => { const v = tot(l); return `<tr><td>${esc(l.produto||'')}</td><td class="v" style="${v<0?'color:#b03a2e':''}"><b>${v<0?'− ':''}${money(Math.abs(v))}</b></td></tr>`; }).join('')}<tr class="mes"><td>Subtotal salário e vales</td><td class="v">${money(totSal)}</td></tr></table>` : '';
   const corpo = Object.keys(g).sort().map(m => { const [y,mm] = m.split('-'), t = g[m].reduce((s,l)=>s+tot(l),0);
     return `<tr class="mes"><td colspan="3">${(PL_MESES[Number(mm)-1]||'').toUpperCase()}/${y}</td><td class="v">${money(t)}</td></tr>` +
-      g[m].map(l => `<tr><td>${l._foto?`<img src="${l._foto}" style="width:26px;height:26px;object-fit:cover;border-radius:3px;vertical-align:middle;margin-right:6px;">`:''}${esc(String(l.produto||'').replace(/ · [a-z]{3}\/\d{2}$/,''))}</td><td class="c">${l.quantidade}</td><td class="v">${money(l.valor_unit)}</td><td class="v"><b>${money(tot(l))}</b></td></tr>`).join(''); }).join('');
+      g[m].map(l => `<tr><td>${esc(String(l.produto||'').replace(/ · [a-z]{3}\/\d{2}$/,''))}</td><td class="c">${l.quantidade}</td><td class="v">${money(l.valor_unit)}</td><td class="v"><b>${money(tot(l))}</b></td></tr>`).join(''); }).join('');
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Produção · ${esc(p.nome||'')}</title><style>
     @page{size:A4;margin:10mm}body{font-family:Arial,sans-serif;color:#111;margin:0;font-size:11px}
     .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #c4a574;padding-bottom:4px;margin-bottom:8px}
@@ -2983,7 +2983,7 @@ async function plImprimirA4(pessoaId, ids){
   setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); }, 300);
 }
 function plWhats(pessoaId, es){
-  const p = window._plPessoa || {}; let c = plImagem(es), url;
+  const p = window._plPessoa || {}; let c = plImagem(es, true), url; // relatório sem fotos (impressão é preto e branco)
   try { url = c.toDataURL('image/png'); } catch(e){ c = plImagem(es, true); url = c.toDataURL('image/png'); }
   const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
