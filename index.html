@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 10/12 11:15</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 11/12 07:20</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -1622,15 +1622,9 @@ async function npFechar(){
   const linhas = await selLinhas(ped.id, prazo);
   const { error: e2 } = await sb.from('pecas').insert(linhas);
   if(e2){ msg.textContent = 'Pedido criado, mas houve erro nas peças: ' + e2.message; return; }
-  const tot = linhas.reduce((s,l)=>s+vendaLinha(l),0);
-  document.getElementById('np-area').innerHTML = `<div class="card center" style="margin-top:10px;">
-      <div style="font-size:40px;">✅</div><h2 style="justify-content:center;margin:4px 0;">Pedido #${ped.numero} fechado</h2>
-      <div class="muted">${escAttr(nome)}${prazo?' · entrega '+fmtDate(prazo):''}</div><div style="font-size:20px;font-weight:700;margin-top:6px;">${money(tot)}</div></div>
-    <button class="btn block" style="margin-top:12px;" onclick="enviarPedidoCliente('${ped.id}')">🔗 Enviar link ao cliente</button>
-    <button class="btn block ghost" style="margin-top:8px;" onclick="copiarLinkPedido('${ped.id}')">📋 Copiar link</button>
-    <button class="btn block ghost" style="margin-top:8px;" onclick="abrirPedido('${ped.id}')">Ver pedido</button>
-    <button class="btn block ghost" style="margin-top:8px;" onclick="abrirNovoPedido()">+ Outro pedido</button>`;
+  // abre direto a tela do pedido (já tem enviar link, copiar, etc.)
   if(state.tab === 'pedidos') renderPedidos();
+  abrirPedido(ped.id);
 }
 // adicionar peças/conjuntos num pedido existente (mesmo seletor)
 async function adicionarItensPedido(pedidoId){
