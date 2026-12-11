@@ -291,7 +291,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 11/12 07:20</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 11/12 09:45</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -736,7 +736,7 @@ async function renderKits(){
     <div style="height:10px;"></div>
     ${(kits||[]).map(k => { const sub = (k.kit_itens||[]).reduce((s,i)=>s+(Number(i.quantidade)||0)*(Number(i.fichas_tecnicas&&i.fichas_tecnicas.preco_venda)||0),0), tot = k.preco_fixo!=null ? Number(k.preco_fixo) : sub*(1-(Number(k.desconto_pct)||0)/100);
       return `<div class="card" onclick="editarKit('${k.id}')" style="cursor:pointer;"><div style="display:flex;justify-content:space-between;gap:8px;"><strong>📦 ${escAttr(k.nome)}</strong><strong style="white-space:nowrap;">${money(tot)}</strong></div>
-        ${(()=>{ const fs = [k.foto_url].concat((k.kit_itens||[]).map(i => ((i.fichas_tecnicas&&i.fichas_tecnicas.ficha_fotos)||[]).slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0]?.url)).filter(Boolean); return fs.length ? `<div style="display:flex;gap:6px;overflow-x:auto;margin:8px 0 6px;">${fs.map((u,i)=>`<img src="${escAttr(u)}" loading="lazy" onclick="event.stopPropagation();window.open(this.src)" style="flex:none;width:${i===0&&k.foto_url?96:64}px;height:${i===0&&k.foto_url?128:64}px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">`).join('')}</div>` : ''; })()}
+        ${(()=>{ const fs = [k.foto_url].concat((k.kit_itens||[]).map(i => ((i.fichas_tecnicas&&i.fichas_tecnicas.ficha_fotos)||[]).slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0]?.url)).filter(Boolean); return fs.length ? `<div style="display:flex;gap:6px;overflow-x:auto;margin:8px 0 6px;">${fs.map((u,i)=>`<img src="${escAttr(u)}" loading="lazy" onclick="event.stopPropagation();verFotoGrande(this.src)" style="flex:none;width:${i===0&&k.foto_url?96:64}px;height:${i===0&&k.foto_url?128:64}px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">`).join('')}</div>` : ''; })()}
         <div class="muted" style="font-size:12px;">${(k.kit_itens||[]).map(i=>`${i.quantidade} ${escAttr(i.fichas_tecnicas&&i.fichas_tecnicas.nome||'')}`).join(' · ')}${Number(k.desconto_pct)?` · desconto ${k.desconto_pct}%`:''}</div></div>`; }).join('') || '<div class="card center muted">Nenhum conjunto ainda.</div>'}`;
 }
 async function editarKit(kitId){
@@ -2269,7 +2269,7 @@ function pedidoResumoHtml(pedido, pecas, pgs, aut, ent, pz){
     <div style="font-size:17px;font-weight:600;">${escAttr(pedido.clientes?.nome||'Sem cliente')}</div>
     <div class="muted" style="font-size:13.5px;">${ent ? 'pedido entregue' : (pedido.urgente?'⚡ Urgente · ':'') + (pz ? `<span style="color:${pz.cor};font-weight:600;">${pz.txt}</span>` : 'sem prazo')}</div>
     <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;display:flex;flex-direction:column;gap:8px;">
-      ${itens.map(x => R(`<span style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="flex:none;min-width:44px;text-align:center;font-weight:800;color:var(--gold);background:rgba(201,164,104,.13);border-radius:8px;padding:2px 6px;">${x.q}</span>${x.foto ? `<img src="${escAttr(x.foto)}" onclick="event.stopPropagation();window.open(this.src)" style="flex:none;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">` : ''}<span style="min-width:0;">${escAttr(x.nome)}</span></span>`, x.sem && !x.v ? `<span style="color:var(--danger);font-size:13px;white-space:nowrap;">sem preço</span>` : !x.v ? `<span class="muted" style="font-size:13px;white-space:nowrap;">incluído</span>` : `<b style="white-space:nowrap;">${money(x.v)}</b>`)).join('') || '<span class="muted">Nenhuma peça ainda.</span>'}
+      ${itens.map(x => R(`<span style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="flex:none;min-width:44px;text-align:center;font-weight:800;color:var(--gold);background:rgba(201,164,104,.13);border-radius:8px;padding:2px 6px;">${x.q}</span>${x.foto ? `<img src="${escAttr(x.foto)}" onclick="event.stopPropagation();verFotoGrande(this.src)" style="flex:none;width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">` : ''}<span style="min-width:0;">${escAttr(x.nome)}</span></span>`, x.sem && !x.v ? `<span style="color:var(--danger);font-size:13px;white-space:nowrap;">sem preço</span>` : !x.v ? `<span class="muted" style="font-size:13px;white-space:nowrap;">incluído</span>` : `<b style="white-space:nowrap;">${money(x.v)}</b>`)).join('') || '<span class="muted">Nenhuma peça ainda.</span>'}
       ${frete ? R('<span class="muted">Frete</span>', `<b>${money(frete)}</b>`) : ''}
     </div>
     ${itens.length > 1 || frete ? R('<span class="muted">Total</span>', `<b>${money(total)}</b>`, 'border-top:1px solid var(--border);margin-top:10px;padding-top:10px;') : ''}
@@ -3960,6 +3960,18 @@ function closeModal(){
   });
   document.addEventListener('focusout', () => setTimeout(ajustar, 300));
 })();
+
+// foto em tela cheia dentro do app, com botão fechar (window.open prendia o app)
+function verFotoGrande(src){
+  var z=document.getElementById('foto-zoom');
+  if(!z){ z=document.createElement('div'); z.id='foto-zoom';
+    z.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:16px';
+    z.innerHTML='<button onclick="fecharFotoGrande()" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:28px;line-height:44px;cursor:pointer">&times;</button><img id="foto-zoom-img" style="max-width:100%;max-height:100%;border-radius:10px;object-fit:contain">';
+    z.addEventListener('click',function(e){ if(e.target===z) fecharFotoGrande(); });
+    document.body.appendChild(z); }
+  document.getElementById('foto-zoom-img').src=src; z.style.display='flex';
+}
+function fecharFotoGrande(){ var z=document.getElementById('foto-zoom'); if(z) z.style.display='none'; }
 </script>
 </body>
 </html>
