@@ -292,7 +292,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 11/12 09:50</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 17/12 20:00</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2279,6 +2279,32 @@ function pedidoResumoHtml(pedido, pecas, pgs, aut, ent, pz){
     <span style="display:inline-block;margin-top:10px;font-size:13.5px;font-weight:600;padding:4px 12px;border-radius:12px;background:${status[1]};color:${status[2]};">${status[0]}</span>
   </div>`;
 }
+// ✏️ Editar pedido: cliente, data, urgência, observação e peças (editar / excluir / adicionar)
+async function editarPedido(id){
+  const { data: ped } = await sb.from('pedidos').select('*, clientes(id,nome)').eq('id', id).single();
+  const { data: pecas } = await sb.from('pecas').select('*, fichas_tecnicas!pecas_ficha_id_fkey(nome, ficha_fotos(url,ordem))').eq('pedido_id', id).order('criado_em');
+  const { data: clis } = await sb.from('clientes').select('id,nome').order('nome');
+  showModal(`<h2>Editar pedido #${ped.numero} <button class="close" onclick="abrirPedido('${id}')">&times;</button></h2>
+    <label>Cliente</label>
+    <select id="ep-cli">${(clis||[]).map(c=>`<option value="${c.id}" ${c.id===ped.cliente_id?'selected':''}>${escAttr(c.nome)}</option>`).join('')}</select>
+    <label>Data para entrega</label><input id="ep-prazo" type="date" value="${ped.prazo||''}">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input type="checkbox" id="ep-urg" style="width:auto;" ${ped.urgente?'checked':''}> Urgente</label>
+    <label>Observação</label><textarea id="ep-obs" rows="2">${escAttr(ped.observacao||'')}</textarea>
+    <div class="ped-sec" style="margin-top:16px;"><span>Peças · toque para editar</span><a href="#" onclick="event.preventDefault(); adicionarItensPedido('${id}')">+ Adicionar</a></div>
+    <div id="pedido-pecas">${pedidoPecasHtml(pecas||[], id)}</div>
+    <button class="btn" style="margin-top:16px;" onclick="salvarEdicaoPedido('${id}')">Salvar</button>
+    <button class="btn ghost" style="margin-top:8px;" onclick="abrirPedido('${id}')">Cancelar</button>`);
+}
+async function salvarEdicaoPedido(id){
+  const patch = { cliente_id: document.getElementById('ep-cli').value || null, prazo: document.getElementById('ep-prazo').value || null,
+    urgente: document.getElementById('ep-urg').checked, observacao: document.getElementById('ep-obs').value.trim() || null };
+  const { error } = await sb.from('pedidos').update(patch).eq('id', id);
+  if(error){ alert('Não foi possível salvar: '+error.message); return; }
+  if(typeof toast==='function') toast('Pedido atualizado');
+  if(state.tab === 'pedidos' && typeof renderPedidos==='function') renderPedidos();
+  abrirPedido(id);
+}
+
 async function abrirPedido(id){
   const { data: pedido } = await sb.from('pedidos').select('*, clientes(*)').eq('id', id).single();
   const { data: pecas } = await sb.from('pecas').select('*, fichas_tecnicas!pecas_ficha_id_fkey(nome, ficha_fotos(url,ordem))').eq('pedido_id', id).order('criado_em');
@@ -2302,6 +2328,7 @@ async function abrirPedido(id){
       <button class="btn ghost" style="flex:0 0 auto;width:auto;padding:0 14px;" onclick="pedMenu()">⋯</button>
     </div>
     <div id="ped-menu" class="card" style="display:none;margin-top:8px;padding:6px 12px;">
+      <div class="item ped-mi" style="font-weight:600;" onclick="editarPedido('${id}')">✏️ Editar pedido</div>
       <div class="item ped-mi" onclick="copiarLinkPedido('${id}')">📋 Copiar link do pedido</div>
       ${cli.id?`<div class="item ped-mi" onclick="editarCliente('${cli.id}','${id}')">✏️ Editar cliente</div>`:''}
       ${aut && !ent ? `<div class="item ped-mi" onclick="pedMenu(false); entregaForm('${id}','enviado')">🚚 Marcar como enviado</div><div class="item ped-mi" onclick="pedMenu(false); entregaForm('${id}','retirada')">🤝 Marcar como entregue em mãos</div>` : ''}
