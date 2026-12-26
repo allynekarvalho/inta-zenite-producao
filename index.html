@@ -292,7 +292,7 @@ function renderApp(){
     <div class="wrap">
       <div class="topbar">
         <div>
-          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 17/12 20:00</span></p>
+          <p class="eyebrow">Zênite <span style="opacity:.5;font-size:10px;letter-spacing:0;">· v 26/12 17:35</span></p>
           <h1>Produção</h1>
         </div>
       </div>
@@ -2921,7 +2921,10 @@ async function plRender(pessoaId){
   const mostraLinhas = apSal || temSal;
   let h = `<div class="card">${mostraLinhas ? linhaSal + apL('🧵 Produção', money(apProd)) : ''}
     ${apL('<strong>Total a pagar</strong>', `<strong id="ap-total" style="font-size:18px;${(totAberto+prevSal)>0?'color:#c0392b':''}">${money(totAberto+prevSal)}</strong>`, mostraLinhas ? 'border-top:1px solid var(--line, #2e3242);margin-top:4px;padding-top:8px;' : '')}</div>`;
-  if(abertos.length) h += `<div style="display:flex;gap:8px;margin:8px 0;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}')">📲 Enviar relatório (imagem)</button><button class="btn ghost" onclick="plImprimirA4('${pessoaId}')">🖨️ A4</button>${/leidis/i.test((window._plPessoa||{}).nome||'') ? `<button class="btn ghost" onclick="plWhats('${pessoaId}', true)">🇪🇸 Español</button>` : ''}</div>`;
+  const _pr = abertos.filter(l=>l.ficha_id), _sa = abertos.filter(l=>!l.ficha_id);
+  if(_pr.length && _sa.length) h += `<div style="margin:8px 0;"><div class="muted" style="font-size:12px;margin-bottom:4px;">🧵 Produção</div><div style="display:flex;gap:8px;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}', false, 'prod')">📲 Enviar</button><button class="btn ghost" style="flex:1" onclick='plImprimirA4("${pessoaId}", ${escAttr(JSON.stringify(_pr.map(l=>l.id)))})'>🖨️ Imprimir</button></div>
+    <div class="muted" style="font-size:12px;margin:10px 0 4px;">💼 Salário e vales</div><div style="display:flex;gap:8px;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}', false, 'sal')">📲 Enviar</button><button class="btn ghost" style="flex:1" onclick='plImprimirA4("${pessoaId}", ${escAttr(JSON.stringify(_sa.map(l=>l.id)))})'>🖨️ Imprimir</button></div></div>`;
+  else if(abertos.length) h += `<div style="display:flex;gap:8px;margin:8px 0;"><button class="btn ghost" style="flex:1" onclick="plWhats('${pessoaId}')">📲 Enviar relatório (imagem)</button><button class="btn ghost" onclick="plImprimirA4('${pessoaId}')">🖨️ A4</button>${/leidis/i.test((window._plPessoa||{}).nome||'') ? `<button class="btn ghost" onclick="plWhats('${pessoaId}', true)">🇪🇸 Español</button>` : ''}</div>`;
   h += abertos.length ? plPorMes(abertos.filter(l=>l.ficha_id), l=>linha(l,true)) + (() => { const pr = abertos.filter(l=>l.ficha_id), sa = abertos.filter(l=>!l.ficha_id);
       const bt = (ls, txt) => `<button class="btn block" style="margin-top:8px;" onclick="plPagar(${escAttr(JSON.stringify(ls.map(l=>l.id)))},'${pessoaId}')">${txt} (${money(ls.reduce((s,l)=>s+tot(l),0))})</button>`;
       // salário e produção são pagos em dias diferentes: um botão para cada
@@ -2941,29 +2944,30 @@ async function plRender(pessoaId){
   }
   div.innerHTML = h;
 }
-function plImagem(es, semFotos){
+function plImagem(es, semFotos, tipo){
   // fundo claro, letra grande, produção e salário separados, resumo no final
   const p = window._plPessoa || {}, todos = Object.values(window._plItens||{}).filter(l=>!l.pago).sort((a,b)=>(a.data||'').localeCompare(b.data||'') || String(a.produto||'').localeCompare(String(b.produto||'')));
   const ordSal = (l) => { const n = String(l.produto||''); return /^Salário/.test(n)?0:/faltas/i.test(n)?1:/^Vale transporte/.test(n)?2:/^Desconto VT/.test(n)?3:/^Vale alimenta/.test(n)?4:5; };
-  const prod = todos.filter(l=>l.ficha_id), sal = todos.filter(l=>!l.ficha_id).sort((a,b)=>ordSal(a)-ordSal(b));
+  let prod = todos.filter(l=>l.ficha_id), sal = todos.filter(l=>!l.ficha_id).sort((a,b)=>ordSal(a)-ordSal(b));
+  if(tipo==='prod') sal = []; if(tipo==='sal') prod = [];
   const tot = (l) => (Number(l.quantidade)||0)*(Number(l.valor_unit)||0);
   const tProd = prod.reduce((s,l)=>s+tot(l),0), tSal = sal.reduce((s,l)=>s+tot(l),0), total = tProd + tSal;
   const nome = (l) => String(l.produto||'').replace(/ · [a-z]{3}\/\d{2}$/,'');
   const S = 3, W = 720, PAD = 40, ROW = 74, SROW = 50, top = 200;
-  const comSal = sal.length > 0, resumoH = comSal ? 230 : 110;
+  const comSal = sal.length > 0, ambos = comSal && prod.length > 0, resumoH = ambos ? 230 : 110;
   const FF = window._plFaltas || {}, fl = Object.keys(FF).length ? 'Faltas: '+Object.keys(FF).sort().map(d => d.slice(8,10)+'/'+d.slice(5,7)+(FF[d]==='atestado'?' (atest.)':'')).join(', ') : '';
-  const H = top + 44 + prod.length*ROW + (comSal ? 70 + sal.length*SROW : 0) + resumoH + 60;
+  const H = top + (prod.length ? 44 + prod.length*ROW : 0) + (comSal ? 70 + sal.length*SROW : 0) + resumoH + 60;
   const c = document.createElement('canvas'); c.width = W*S; c.height = H*S; const x = c.getContext('2d'); x.scale(S,S);
   const ser = 'Georgia, "Times New Roman", serif', sans = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   const fit = (t, f, max) => { x.font = f; if(x.measureText(t).width <= max) return t; while(t.length && x.measureText(t+'…').width > max) t = t.slice(0,-1); return t+'…'; };
   const dir = (t, X, Y, f, cor) => { x.font = f; x.fillStyle = cor; x.textAlign = 'right'; x.fillText(t, X, Y); x.textAlign = 'left'; };
   x.fillStyle = '#ffffff'; x.fillRect(0,0,W,H);
   x.fillStyle = '#16181f'; x.fillRect(0,0,W,150);
-  x.fillStyle = '#c4a574'; x.font = '700 17px '+sans; x.fillText(es ? 'ZÊNITE · PRODUCCIÓN' : 'ZÊNITE · PAGAMENTO', PAD, 48);
+  x.fillStyle = '#c4a574'; x.font = '700 17px '+sans; x.fillText(es ? 'ZÊNITE · PRODUCCIÓN' : (tipo==='prod' ? 'ZÊNITE · PRODUÇÃO' : tipo==='sal' ? 'ZÊNITE · SALÁRIO E VALES' : 'ZÊNITE · PAGAMENTO'), PAD, 48);
   x.fillStyle = '#ffffff'; x.font = '700 38px '+ser; x.fillText(fit(p.nome||'', '700 38px '+ser, W-2*PAD), PAD, 98);
   x.fillStyle = '#b8bcc8'; x.font = '17px '+sans; x.fillText((es ? 'Informe a pagar · ' : 'Relatório a pagar · ')+new Date().toLocaleDateString('pt-BR'), PAD, 130);
   let y = top;
-  x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText(es ? 'PRODUCCIÓN' : 'PRODUÇÃO', PAD, y); y += 30;
+  if(prod.length){ x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText(es ? 'PRODUCCIÓN' : 'PRODUÇÃO', PAD, y); y += 30; }
   x.strokeStyle = '#e6e6e6'; x.lineWidth = 1;
   prod.forEach(l => {
     const im = !semFotos && (window._plImgs||{})[l.id], temIm = im && im.complete && im.naturalWidth > 0, X = temIm ? PAD + 66 : PAD;
@@ -2975,7 +2979,7 @@ function plImagem(es, semFotos){
     y += ROW;
   });
   if(comSal){
-    y += 30; x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText('SALÁRIO E VALES', PAD, y);
+    if(prod.length) y += 30; x.fillStyle = '#8a6d3b'; x.font = '700 16px '+sans; x.fillText('SALÁRIO E VALES', PAD, y);
     if(fl){ x.fillStyle = '#b03a2e'; x.font = '15px '+sans; x.fillText(fit(fl, '15px '+sans, W-2*PAD-190), PAD+190, y); }
     y += 16;
     sal.forEach(l => { const v = tot(l);
@@ -2986,7 +2990,7 @@ function plImagem(es, semFotos){
   y += 24;
   x.fillStyle = '#16181f'; x.beginPath(); x.roundRect(PAD, y, W-2*PAD, resumoH, 16); x.fill();
   let yy = y + 50;
-  if(comSal){
+  if(ambos){
     x.fillStyle = '#d8dbe3'; x.font = '21px '+sans; x.fillText('💼 Salário e vales', PAD+26, yy); dir(money(tSal), W-PAD-26, yy, '600 22px '+sans, '#ffffff'); yy += 46;
     x.fillStyle = '#d8dbe3'; x.font = '21px '+sans; x.fillText('🧵 Produção', PAD+26, yy); dir(money(tProd), W-PAD-26, yy, '600 22px '+sans, '#ffffff'); yy += 26;
     x.fillStyle = '#c4a574'; x.fillRect(PAD+26, yy, W-2*PAD-52, 2); yy += 56;
@@ -3045,12 +3049,12 @@ async function plImprimirA4(pessoaId, ids){
   const d = fr.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); }, 300);
 }
-function plWhats(pessoaId, es){
-  const p = window._plPessoa || {}; let c = plImagem(es, true), url; // relatório sem fotos (impressão é preto e branco)
-  try { url = c.toDataURL('image/png'); } catch(e){ c = plImagem(es, true); url = c.toDataURL('image/png'); }
+function plWhats(pessoaId, es, tipo){
+  const p = window._plPessoa || {}; let c = plImagem(es, true, tipo), url; // relatório sem fotos (impressão é preto e branco)
+  try { url = c.toDataURL('image/png'); } catch(e){ c = plImagem(es, true, tipo); url = c.toDataURL('image/png'); }
   const bin = atob(url.split(',')[1]), arr = new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
-  const nomeArq = 'producao-'+String(p.nome||'costureira').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';
+  const nomeArq = (tipo==='sal'?'salario-':'producao-')+String(p.nome||'costureira').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';
   const file = new File([arr], nomeArq, { type: 'image/png' });
   if(navigator.canShare && navigator.canShare({ files: [file] })){
     navigator.share({ files: [file] }).catch(()=>{});
